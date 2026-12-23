@@ -88,7 +88,7 @@ hyphen on new lines).
 
 #![forbid(unsafe_code)]
 
-extern crate bincode;
+extern crate bincode_next;
 extern crate fst;
 extern crate hyphenation_commons;
 

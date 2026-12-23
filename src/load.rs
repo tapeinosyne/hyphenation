@@ -60,7 +60,11 @@ Note that embedding significantly increases the size of the compiled artifact.
 [`from_path`]: trait.Load.html#method.from_path
 */
 
-use bincode as bin;
+use bincode_next::config;
+use bincode_next::error::DecodeError;
+#[cfg(any(feature = "embed_all", feature = "embed_en-us"))]
+use bincode_next::serde::decode_from_slice;
+use bincode_next::serde::decode_from_std_read;
 #[cfg(any(feature = "embed_all", feature = "embed_en-us"))]
 use crate::resources::ResourceId;
 use std::error;
@@ -105,7 +109,7 @@ macro_rules! impl_load {
             fn from_reader<R>(lang : Language, reader : &mut R) -> Result<Self>
                 where R : io::Read
             {
-                let dict : Self = bin::deserialize_from(reader)?;
+                let dict : Self = decode_from_std_read(reader, config::legacy())?;
                 let (found, expected) = (dict.language(), lang);
                 if found != expected {
                     Err(Error::LanguageMismatch { expected, found })
@@ -117,14 +121,14 @@ macro_rules! impl_load {
             fn any_from_reader<R>(reader : &mut R) -> Result<Self>
                 where R : io::Read
             {
-                let dict : Self = bin::deserialize_from(reader)?;
+                let dict : Self = decode_from_std_read(reader, config::legacy())?;
                 Ok(dict)
             }
 
             #[cfg(any(feature = "embed_all", feature = "embed_en-us"))]
             fn from_embedded(lang : Language) -> Result<Self> {
                 let dict_bytes = retrieve_resource(lang.code(), $suffix)?;
-                let dict = bin::deserialize(dict_bytes)?;
+                let (dict, _) = decode_from_slice(dict_bytes, config::legacy())?;
                 Ok(dict)
             }
         }
@@ -152,7 +156,7 @@ pub type Result<T> = result::Result<T, Error>;
 #[derive(Debug)]
 pub enum Error {
     /// The dictionary could not be deserialized.
-    Deserialization(bin::Error),
+    Deserialization(DecodeError),
     /// The dictionary could not be read.
     IO(io::Error),
     /// The loaded dictionary is for the wrong language.
@@ -195,6 +199,6 @@ impl From<io::Error> for Error {
     fn from(err : io::Error) -> Error { Error::IO(err) }
 }
 
-impl From<bin::Error> for Error {
-    fn from(err : bin::Error) -> Error { Error::Deserialization(err) }
+impl From<DecodeError> for Error {
+    fn from(err : DecodeError) -> Error { Error::Deserialization(err) }
 }

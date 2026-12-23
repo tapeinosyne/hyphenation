@@ -4,12 +4,12 @@
 #[cfg(any(feature = "nfc", feature = "nfd", feature = "nfkc", feature = "nfkd"))]
 extern crate unicode_normalization;
 
-extern crate bincode;
+extern crate bincode_next;
 extern crate fst;
 extern crate hyphenation_commons;
 extern crate serde;
 
-use bincode as bin;
+use bincode_next as bin;
 use serde::ser;
 use std::collections::HashMap;
 use std::env;
@@ -151,7 +151,7 @@ fn write<T>(item : &T, path : &Path) -> Result<(), Error>
     where T : ser::Serialize
 {
     let mut buffer = File::create(&path).map(io::BufWriter::new)?;
-    bin::serialize_into(&mut buffer, item)?;
+    bin::serde::encode_into_std_write(item, &mut buffer, bin::config::legacy())?;
     Ok(())
 }
 
@@ -331,7 +331,7 @@ pub enum Error {
     Build(fst::Error),
     Env(env::VarError),
     IO(io::Error),
-    Serialization(bin::Error),
+    Serialization(bin::error::EncodeError),
     Resource, // TODO: Parsing
 }
 
@@ -367,8 +367,8 @@ impl From<env::VarError> for Error {
     fn from(err : env::VarError) -> Error { Error::Env(err) }
 }
 
-impl From<bin::Error> for Error {
-    fn from(err : bin::Error) -> Error { Error::Serialization(err) }
+impl From<bin::error::EncodeError> for Error {
+    fn from(err : bin::error::EncodeError) -> Error { Error::Serialization(err) }
 }
 
 impl From<fst::Error> for Error {
