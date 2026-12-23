@@ -1,5 +1,4 @@
 extern crate once_cell;
-extern crate bincode;
 extern crate criterion;
 
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
