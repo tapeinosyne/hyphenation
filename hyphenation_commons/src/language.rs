@@ -1,6 +1,7 @@
 //! Available languages and related data.
 
 use std::fmt;
+use wincode::{SchemaRead, SchemaWrite};
 
 macro_rules! fiant_linguae {
     ( $($lang:ident, $bounds:expr, $code:expr;)* ) => {
@@ -8,7 +9,7 @@ macro_rules! fiant_linguae {
     };
     ( $($lang:ident, $bounds:expr, $code:expr);* ) => {
         /// The set of languages available for hyphenation.
-        #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+        #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, SchemaWrite, SchemaRead)]
         pub enum Language {
             $( $lang, )*
         }

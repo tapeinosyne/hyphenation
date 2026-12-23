@@ -2,10 +2,14 @@ use fst::raw;
 use fst::Map;
 use serde::de::{self, Deserialize, Deserializer, Visitor};
 use serde::ser::{Serialize, Serializer};
+use wincode::config::ConfigCore;
+use wincode::io::{Reader, Writer};
+use wincode::{ReadError, ReadResult, SchemaRead, SchemaWrite, WriteResult};
 
 use std::convert::From;
 use std::error;
 use std::fmt;
+use std::mem::MaybeUninit;
 use std::slice;
 
 
@@ -130,6 +134,44 @@ impl<'de> Deserialize<'de> for Trie {
         where D : Deserializer<'de>
     {
         de.deserialize_newtype_struct(NOM_DE_SER, FstVisitor)
+    }
+}
+
+
+/// `wincode` schema of a [`Trie`]: the length-prefixed bytes of its underlying
+/// FST, which is also its `serde` representation.
+pub struct TrieAsBytes;
+
+// SAFETY: `size_of` and `write` both delegate to the `[u8]` schema, so the
+// announced size is the written size.
+unsafe impl<C> SchemaWrite<C> for TrieAsBytes
+    where C : ConfigCore,
+          [u8] : SchemaWrite<C, Src = [u8]>
+{
+    type Src = Trie;
+
+    fn size_of(src : &Trie) -> WriteResult<usize> {
+        <[u8] as SchemaWrite<C>>::size_of(src.as_bytes())
+    }
+
+    fn write(writer : impl Writer, src : &Trie) -> WriteResult<()> {
+        <[u8] as SchemaWrite<C>>::write(writer, src.as_bytes())
+    }
+}
+
+// SAFETY: `read` initializes `dst` whenever it returns `Ok`.
+unsafe impl<'de, C> SchemaRead<'de, C> for TrieAsBytes
+    where C : ConfigCore,
+          Vec<u8> : SchemaRead<'de, C, Dst = Vec<u8>>
+{
+    type Dst = Trie;
+
+    fn read(reader : impl Reader<'de>, dst : &mut MaybeUninit<Trie>) -> ReadResult<()> {
+        let bytes = <Vec<u8> as SchemaRead<'de, C>>::get(reader)?;
+        let trie = Trie::from_bytes(bytes)
+            .map_err(|_| ReadError::InvalidValue("invalid hyphenation trie"))?;
+        dst.write(trie);
+        Ok(())
     }
 }
 
