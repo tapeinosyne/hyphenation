@@ -4,13 +4,10 @@
 #[cfg(any(feature = "nfc", feature = "nfd", feature = "nfkc", feature = "nfkd"))]
 extern crate unicode_normalization;
 
-extern crate bincode;
+extern crate wincode;
 extern crate fst;
 extern crate hyphenation_commons;
-extern crate serde;
 
-use bincode as bin;
-use serde::ser;
 use std::collections::HashMap;
 use std::env;
 use std::error;
@@ -148,10 +145,11 @@ impl Build for ext::Patterns {
 
 
 fn write<T>(item : &T, path : &Path) -> Result<(), Error>
-    where T : ser::Serialize
+    where T : wincode::SchemaWrite<wincode::config::DefaultConfig, Src = T>
 {
+    let bytes = wincode::serialize(item)?;
     let mut buffer = File::create(&path).map(io::BufWriter::new)?;
-    bin::serialize_into(&mut buffer, item)?;
+    buffer.write_all(&bytes)?;
     Ok(())
 }
 
@@ -331,7 +329,7 @@ pub enum Error {
     Build(fst::Error),
     Env(env::VarError),
     IO(io::Error),
-    Serialization(bin::Error),
+    Serialization(wincode::WriteError),
     Resource, // TODO: Parsing
 }
 
@@ -367,8 +365,8 @@ impl From<env::VarError> for Error {
     fn from(err : env::VarError) -> Error { Error::Env(err) }
 }
 
-impl From<bin::Error> for Error {
-    fn from(err : bin::Error) -> Error { Error::Serialization(err) }
+impl From<wincode::WriteError> for Error {
+    fn from(err : wincode::WriteError) -> Error { Error::Serialization(err) }
 }
 
 impl From<fst::Error> for Error {

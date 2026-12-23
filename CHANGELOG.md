@@ -1,5 +1,10 @@
 # `hyphenation`
 
+## Unreleased
+
+Replaced the unmaintained `bincode` (RUSTSEC-2025-0141) with [`wincode`](https://github.com/anza-xyz/wincode). The dictionary format is unchanged: existing `.bincode` files remain readable. **Breaking:** `load::Error::Deserialization` now wraps `wincode::ReadError`, and `wincode` requires Rust 1.89.
+
+
 ## 0.8.4
 
 Added a fallible `try_from_code` method to obtain a `hyphenation::Language` from [BCP 47](https://tools.ietf.org/html/bcp47) tags. (Contributed by [Tuomas Laakkonen](https://github.com/tuomas56))
