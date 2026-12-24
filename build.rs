@@ -4,13 +4,9 @@
 #[cfg(any(feature = "nfc", feature = "nfd", feature = "nfkc", feature = "nfkd"))]
 extern crate unicode_normalization;
 
-extern crate bincode;
 extern crate fst;
 extern crate hyphenation_commons;
-extern crate serde;
 
-use bincode as bin;
-use serde::ser;
 use std::collections::HashMap;
 use std::env;
 use std::error;
@@ -21,6 +17,7 @@ use std::io::prelude::*;
 use std::iter::FromIterator;
 use std::path::{Path, PathBuf};
 
+use hyphenation_commons::codec::Encode;
 use hyphenation_commons::dictionary::extended as ext;
 use hyphenation_commons::dictionary::{self, *};
 use hyphenation_commons::parse::Parse;
@@ -148,10 +145,11 @@ impl Build for ext::Patterns {
 
 
 fn write<T>(item : &T, path : &Path) -> Result<(), Error>
-    where T : ser::Serialize
+    where T : Encode
 {
     let mut buffer = File::create(&path).map(io::BufWriter::new)?;
-    bin::serialize_into(&mut buffer, item)?;
+    item.encode(&mut buffer)?;
+    buffer.flush()?;
     Ok(())
 }
 
@@ -331,7 +329,6 @@ pub enum Error {
     Build(fst::Error),
     Env(env::VarError),
     IO(io::Error),
-    Serialization(bin::Error),
     Resource, // TODO: Parsing
 }
 
@@ -341,7 +338,6 @@ impl error::Error for Error {
             Error::Build(ref e) => Some(e),
             Error::Env(ref e) => Some(e),
             Error::IO(ref e) => Some(e),
-            Error::Serialization(ref e) => Some(e),
             _ => None,
         }
     }
@@ -353,7 +349,6 @@ impl fmt::Display for Error {
             Error::Build(ref e) => e.fmt(f),
             Error::Env(ref e) => e.fmt(f),
             Error::IO(ref e) => e.fmt(f),
-            Error::Serialization(ref e) => e.fmt(f),
             Error::Resource => f.write_str("dictionary could not be embedded"),
         }
     }
@@ -365,10 +360,6 @@ impl From<io::Error> for Error {
 
 impl From<env::VarError> for Error {
     fn from(err : env::VarError) -> Error { Error::Env(err) }
-}
-
-impl From<bin::Error> for Error {
-    fn from(err : bin::Error) -> Error { Error::Serialization(err) }
 }
 
 impl From<fst::Error> for Error {

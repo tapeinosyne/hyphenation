@@ -1,12 +1,13 @@
 use fst::raw;
 use fst::Map;
-use serde::de::{self, Deserialize, Deserializer, Visitor};
-use serde::ser::{Serialize, Serializer};
 
 use std::convert::From;
 use std::error;
 use std::fmt;
+use std::io;
 use std::slice;
+
+use crate::codec::{self, Decode, Encode};
 
 
 #[derive(Clone, Debug, Default)]
@@ -86,50 +87,19 @@ impl From<fst::Map<Vec<u8>>> for Trie {
 Serialization
 */
 
-#[derive(Copy, Clone, Debug)]
-struct FstVisitor;
-
-const NOM_DE_SER : &str = "Trie";
-
-impl<'de> Visitor<'de> for FstVisitor {
-    type Value = Trie;
-
-    fn expecting(&self, f : &mut fmt::Formatter) -> fmt::Result {
-        f.write_str("the internal trie of a hyphenation dictionary")
-    }
-
-    fn visit_bytes<E>(self, bs : &[u8]) -> Result<Self::Value, E>
-        where E : de::Error
+impl Encode for Trie {
+    fn encode<W>(&self, writer : &mut W) -> io::Result<()>
+        where W : io::Write
     {
-        Trie::from_bytes(bs.to_vec()).map_err(E::custom)
-    }
-
-    fn visit_byte_buf<E>(self, bs : Vec<u8>) -> Result<Self::Value, E>
-        where E : de::Error
-    {
-        Trie::from_bytes(bs).map_err(E::custom)
-    }
-
-    fn visit_newtype_struct<D>(self, de : D) -> Result<Self::Value, D::Error>
-        where D : Deserializer<'de>
-    {
-        de.deserialize_bytes(FstVisitor)
+        codec::encode_bytes(self.as_bytes(), writer)
     }
 }
 
-impl Serialize for Trie {
-    fn serialize<S>(&self, ser : S) -> Result<S::Ok, S::Error>
-        where S : Serializer
+impl Decode for Trie {
+    fn decode<R>(reader : &mut R) -> Result<Self, codec::Error>
+        where R : io::Read
     {
-        ser.serialize_newtype_struct(NOM_DE_SER, self.as_bytes())
-    }
-}
-
-impl<'de> Deserialize<'de> for Trie {
-    fn deserialize<D>(de : D) -> Result<Self, D::Error>
-        where D : Deserializer<'de>
-    {
-        de.deserialize_newtype_struct(NOM_DE_SER, FstVisitor)
+        Ok(Trie::from_bytes(codec::decode_bytes(reader)?)?)
     }
 }
 

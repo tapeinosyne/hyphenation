@@ -5,25 +5,31 @@ mod trie;
 
 use std::collections::HashMap;
 use std::hash::Hash;
+use std::io;
 
+use crate::codec::{self, Decode, Encode};
 use crate::dictionary::trie::PrefixMatches;
 pub use crate::dictionary::trie::{Error, Trie};
 use crate::language::Language;
 use crate::parse::Parse;
 
 
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Locus {
     pub index : u8,
     pub value : u8,
 }
 
+impl_codec! { Locus { index, value } }
+
 /// A trie mapping hyphenation patterns to their tallies.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default)]
 pub struct Patterns {
     tallies :   Vec<Vec<Locus>>,
     automaton : Trie,
 }
+
+impl_codec! { Patterns { tallies, automaton } }
 
 impl Patterns {
     pub fn from_iter<I>(iter : I) -> Result<Self, trie::Error>
@@ -36,14 +42,30 @@ impl Patterns {
 }
 
 /// A specialized hashmap associating words to their known hyphenation.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Exceptions(pub HashMap<String, Vec<usize>>);
+
+impl Encode for Exceptions {
+    fn encode<W>(&self, writer : &mut W) -> io::Result<()>
+        where W : io::Write
+    {
+        self.0.encode(writer)
+    }
+}
+
+impl Decode for Exceptions {
+    fn decode<R>(reader : &mut R) -> Result<Self, codec::Error>
+        where R : io::Read
+    {
+        Decode::decode(reader).map(Exceptions)
+    }
+}
 
 /// A dictionary for standard Knuth–Liang hyphenation.
 ///
 /// It comprises the working language, the pattern and exception sets,
 /// and the character boundaries for hyphenation.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug)]
 pub struct Standard {
     language :       Language,
     patterns :       Patterns,
@@ -52,6 +74,8 @@ pub struct Standard {
     /// breaks may not occur.
     pub minima :     (usize, usize),
 }
+
+impl_codec! { Standard { language, patterns, exceptions, minima } }
 
 
 impl Standard {

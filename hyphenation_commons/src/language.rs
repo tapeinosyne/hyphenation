@@ -1,6 +1,9 @@
 //! Available languages and related data.
 
 use std::fmt;
+use std::io;
+
+use crate::codec::{self, Decode, Encode};
 
 macro_rules! fiant_linguae {
     ( $($lang:ident, $bounds:expr, $code:expr;)* ) => {
@@ -8,7 +11,7 @@ macro_rules! fiant_linguae {
     };
     ( $($lang:ident, $bounds:expr, $code:expr);* ) => {
         /// The set of languages available for hyphenation.
-        #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+        #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
         pub enum Language {
             $( $lang, )*
         }
@@ -38,6 +41,9 @@ macro_rules! fiant_linguae {
             }
         }
 
+        /// All languages, ordered by their index in the dictionary format.
+        const LANGUAGES : &[Language] = &[ $( Language::$lang, )* ];
+
         impl fmt::Display for Language {
             fn fmt(&self, f : &mut fmt::Formatter) -> fmt::Result {
                 write!(f, "{:?}", *self)
@@ -46,6 +52,29 @@ macro_rules! fiant_linguae {
     }
 }
 
+impl Encode for Language {
+    fn encode<W>(&self, writer : &mut W) -> io::Result<()>
+        where W : io::Write
+    {
+        (*self as u32).encode(writer)
+    }
+}
+
+impl Decode for Language {
+    fn decode<R>(reader : &mut R) -> Result<Self, codec::Error>
+        where R : io::Read
+    {
+        let index = u32::decode(reader)?;
+        LANGUAGES.get(index as usize)
+                 .copied()
+                 .ok_or(codec::Error::Invalid("unknown language"))
+    }
+}
+
+// HEED: Dictionaries identify their language by its position in this list.
+// Reordering it, or adding a language anywhere but at the end, invalidates all
+// existing dictionaries.
+//
 // NOTE: These hyphenation bounds were taken directly from the relevant TeX
 // packages, but it is not entirely clear how well they map to the notion of
 // Unicode `char` in Rust.
