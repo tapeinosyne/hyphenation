@@ -51,14 +51,10 @@ members = ["hyphenation_commons"]
 [dependencies]
 hyphenation_commons = { path = "hyphenation_commons", version = "0.8.4" }
 fst = "0.4.6"
-bincode = "1.3.3"
-serde = "1.0.126"
 
 [build-dependencies]
 hyphenation_commons = { path = "hyphenation_commons", version = "0.8.4" }
 fst = "0.4.6"
-bincode = "1.3.3"
-serde = "1.0.126"
 pocket-resources = { version = "0.3.2", optional = true }
 unicode-normalization = { version = "0.1.19", optional = true }
 

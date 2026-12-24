@@ -2,8 +2,7 @@
 Hyphenation internals
 */
 
-#[macro_use] extern crate serde;
-
+#[macro_use] pub mod codec;
 pub mod dictionary;
 mod language;
 pub mod parse;

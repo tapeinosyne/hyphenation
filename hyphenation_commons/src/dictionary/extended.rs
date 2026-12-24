@@ -5,14 +5,16 @@ Data structures for extended hyphenation[1].
 */
 
 use std::collections::HashMap;
+use std::io;
 
+use crate::codec::{self, Decode, Encode};
 use crate::dictionary::trie::{self, Trie};
 use crate::dictionary::{uniques, Locus, PrefixTallies};
 use crate::language::Language;
 use crate::parse::Parse;
 
 /// The partial score carried by an extended hyphenation pattern.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Tally {
     /// The pattern tally, equivalent to that found in standard patterns.
     pub standard :  Vec<Locus>,
@@ -21,8 +23,10 @@ pub struct Tally {
     pub subregion : Option<(Locus, Subregion)>,
 }
 
+impl_codec! { Tally { standard, subregion } }
+
 /// Word alterations extending a standard Knuth–Liang pattern.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Subregion {
     /// The number of bytes that the substitution will replace before the break.
     pub left :         usize,
@@ -36,12 +40,16 @@ pub struct Subregion {
     pub breakpoint :   usize,
 }
 
+impl_codec! { Subregion { left, right, substitution, breakpoint } }
+
 /// A trie mapping hyphenation patterns to their extended tallies.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default)]
 pub struct Patterns {
     tallies :   Vec<Tally>,
     automaton : Trie,
 }
+
+impl_codec! { Patterns { tallies, automaton } }
 
 impl Patterns {
     pub fn from_iter<I>(iter : I) -> Result<Self, trie::Error>
@@ -55,8 +63,24 @@ impl Patterns {
 
 
 /// A specialized hashmap associating words to their known hyphenation.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Exceptions(pub HashMap<String, Vec<(usize, Option<Subregion>)>>);
+
+impl Encode for Exceptions {
+    fn encode<W>(&self, writer : &mut W) -> io::Result<()>
+        where W : io::Write
+    {
+        self.0.encode(writer)
+    }
+}
+
+impl Decode for Exceptions {
+    fn decode<R>(reader : &mut R) -> Result<Self, codec::Error>
+        where R : io::Read
+    {
+        Decode::decode(reader).map(Exceptions)
+    }
+}
 
 /// A dictionary for extended Knuth–Liang hyphenation, based on the strategy
 /// described by Németh in "Automatic non-standard hyphenation in
@@ -64,7 +88,7 @@ pub struct Exceptions(pub HashMap<String, Vec<(usize, Option<Subregion>)>>);
 ///
 /// It comprises the working language, the set of extended patterns and
 /// exceptions, and the character boundaries for hyphenation.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug)]
 pub struct Extended {
     language :       Language,
     patterns :       Patterns,
@@ -73,6 +97,8 @@ pub struct Extended {
     /// breaks may not occur.
     pub minima :     (usize, usize),
 }
+
+impl_codec! { Extended { language, patterns, exceptions, minima } }
 
 impl Extended {
     /// The language for which this dictionary can provide hyphenation.

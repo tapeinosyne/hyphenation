@@ -1,5 +1,14 @@
 # `hyphenation`
 
+## Unreleased
+
+Dropped the unmaintained `bincode` (RUSTSEC-2025-0141), as well as `serde`, in favor of a small built-in codec. The dictionary format is unchanged: existing `.bincode` files remain readable.
+
+**Breaking:**
+- `load::Error::Deserialization` now wraps `hyphenation_commons::codec::Error`.
+- `Language`, `Standard`, `Extended`, and `Subregion` no longer implement `serde::Serialize` and `serde::Deserialize`. To store a `Language`, use `code` and `try_from_code`.
+
+
 ## 0.8.4
 
 Added a fallible `try_from_code` method to obtain a `hyphenation::Language` from [BCP 47](https://tools.ietf.org/html/bcp47) tags. (Contributed by [Tuomas Laakkonen](https://github.com/tuomas56))
